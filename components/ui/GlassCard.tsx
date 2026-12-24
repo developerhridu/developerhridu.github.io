@@ -6,7 +6,10 @@ import { ReactNode, KeyboardEvent } from "react";
 interface GlassCardProps {
   children: ReactNode;
   className?: string;
+  /** Brighter background on hover, for cards that lead somewhere. Every card gets the glow. */
   hover?: boolean;
+  /** Keeps the hover glow on without a pointer, e.g. for the Key Expertise spotlight. */
+  lit?: boolean;
   onClick?: () => void;
   /** Set false when the caller already wraps the card in its own reveal animation —
    *  two nested whileInView tweens multiply their opacities and visibly jitter. */
@@ -19,14 +22,15 @@ export default function GlassCard({
   children,
   className = "",
   hover = true,
+  lit = false,
   onClick,
   animate = true,
   ariaLabel,
 }: GlassCardProps) {
   const classes = `
-        card-corners bg-surface border border-border
+        card-corners card-glow bg-surface border border-border
         rounded-xl p-6
-        ${hover ? "hover:bg-surface-hover hover:border-accent/40 transition-all duration-300" : ""}
+        ${hover ? "hover:bg-surface-hover" : ""}
         ${className}
       `;
 
@@ -55,7 +59,7 @@ export default function GlassCard({
 
   if (!animate) {
     return (
-      <div className={classes} {...interactive}>
+      <div className={classes} data-lit={lit || undefined} {...interactive}>
         {children}
       </div>
     );
@@ -64,6 +68,7 @@ export default function GlassCard({
   return (
     <motion.div
       className={classes}
+      data-lit={lit || undefined}
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}

@@ -23,7 +23,7 @@ export default function CertificationCard({
   return (
     <GlassCard
       animate={false}
-      className={`group relative h-full !p-0 overflow-hidden flex flex-col hover:-translate-y-1 hover:shadow-xl hover:shadow-accent/10 ${
+      className={`group relative h-full !p-0 overflow-hidden flex flex-col hover:-translate-y-1 ${
         clickable ? "cursor-pointer" : ""
       }`}
     >

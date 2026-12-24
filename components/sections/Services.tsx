@@ -136,13 +136,9 @@ export default function Services({ showHeading = true, noSection = false, headin
             >
               <GlassCard
                 animate={false}
+                lit={lit}
                 className="h-full flex flex-col motion-safe:group-hover:-translate-y-1.5 motion-safe:group-active:-translate-y-1.5"
               >
-                {/* Accent glow, faded in by opacity alone so the layout never shifts. */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-px rounded-xl border border-accent/70 bg-[radial-gradient(circle_at_top_left,color-mix(in_srgb,var(--accent)_14%,transparent),transparent_65%)] shadow-[0_0_32px_-6px_color-mix(in_srgb,var(--accent)_55%,transparent)] opacity-0 transition-opacity duration-700 group-data-[spotlight]:opacity-100 group-hover:opacity-100 group-hover:duration-300 group-active:opacity-100"
-                />
                 <motion.div variants={reduceMotion ? instant : iconVariants} className="w-fit mb-4">
                   <div className="p-3 bg-accent/10 rounded-lg transition duration-500 group-data-[spotlight]:bg-accent/25 group-hover:bg-accent/25 motion-safe:group-data-[spotlight]:scale-110 motion-safe:group-hover:scale-110 motion-safe:group-active:scale-110">
                     <Icon className="w-7 h-7 text-accent" />

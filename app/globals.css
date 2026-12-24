@@ -164,6 +164,42 @@ body {
   border-right: 1.5px solid var(--border);
 }
 
+/* Accent spotlight shared by every GlassCard: a lit border, soft outer glow and a tint from
+   the top-left corner. Shown on hover (or press, on touch) and while [data-lit] is set. */
+@property --card-tint {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+.card-glow {
+  --card-tint: 0%;
+  background-image: radial-gradient(
+    circle at top left,
+    color-mix(in srgb, var(--accent) var(--card-tint), transparent),
+    transparent 65%
+  );
+  transition-property: --card-tint, background-color, border-color, box-shadow, translate;
+  transition-duration: 700ms, 300ms, 700ms, 700ms, 300ms;
+}
+
+.card-glow[data-lit],
+.card-glow:active {
+  --card-tint: 14%;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 32px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+@media (hover: hover) {
+  .card-glow:hover,
+  .group:hover > .card-glow {
+    --card-tint: 14%;
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+    box-shadow: 0 0 32px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+    transition-duration: 300ms;
+  }
+}
+
 /* Skip to content link */
 .skip-to-content {
   position: absolute;
