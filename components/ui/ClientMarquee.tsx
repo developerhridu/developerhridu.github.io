@@ -18,7 +18,12 @@ const CLIENTS_WITH_LOGOS: ClientWithLogo[] = getPublishedClients()
   .filter((client): client is ClientWithLogo => !!client.image);
 
 const CHIP_CLASS =
-  "flex items-center justify-center w-36 h-24 shrink-0 rounded-xl bg-white/90 px-5 py-3 transition-transform hover:scale-105";
+  "flex items-center justify-center w-36 h-24 lg:w-48 lg:h-32 shrink-0 rounded-xl bg-white/90 px-4 py-3 transition-transform group-hover:scale-105";
+
+/** Copies of the logo row laid end to end, enough to fill very wide screens while looping. */
+const TRACK_COPIES = 3;
+/** Delay (ms) before the preview closes after the mouse leaves, so it can cross onto the card. */
+const PREVIEW_HIDE_DELAY = 140;
 
 /** Drift until the track is measured; after that it is width / bandLoopSeconds. */
 const FALLBACK_REST_SPEED = 40;
@@ -55,15 +60,14 @@ function LogoTrack({
   suppressClick: () => boolean;
 }) {
   return (
-    <div className="flex items-center gap-12 pr-12 shrink-0" aria-hidden={ariaHidden || undefined}>
+    <div className="flex items-start gap-12 pr-12 shrink-0" aria-hidden={ariaHidden || undefined}>
       {CLIENTS_WITH_LOGOS.map((client) => (
         <Link
           key={client.id}
           href={`/clients/${client.slug}`}
-          aria-label={client.name}
           tabIndex={ariaHidden ? -1 : undefined}
           draggable={false}
-          className={CHIP_CLASS}
+          className="group block shrink-0"
           // Mouse opens the preview on hover, so the click that follows navigates. Touch has
           // no hover, so the first tap opens the preview and the next one navigates.
           onPointerEnter={(event) => {
@@ -83,8 +87,13 @@ function LogoTrack({
             onOpen(client);
           }}
         >
-          <span className="relative block w-full h-full pointer-events-none">
-            <Image src={client.image} alt="" fill sizes="144px" className="object-contain" draggable={false} />
+          <span className={CHIP_CLASS}>
+            <span className="relative block w-full h-full pointer-events-none">
+              <Image src={client.image} alt="" fill sizes="(min-width: 1024px) 192px, 144px" className="object-contain" draggable={false} />
+            </span>
+          </span>
+          <span className="mt-3 block text-center text-sm font-medium text-muted transition-colors group-hover:text-accent">
+            {client.name}
           </span>
         </Link>
       ))}
@@ -93,8 +102,9 @@ function LogoTrack({
 }
 
 /**
- * Horizontal client band used below `lg`, where the hero shows the orbit instead. It
- * behaves like the orbit: it drifts on its own, can be dragged or flicked to spin, pauses
+ * Horizontal client band for the hero: on every screen in list view, or only below `lg` when
+ * the orbit is on (see lib/heroView.ts). It behaves like the orbit: it drifts on its own, can
+ * be dragged or flicked to spin, pauses
  * while a preview is open, and shows the same preview card (logo, name, blurb, link).
  */
 export default function ClientMarquee() {
@@ -114,6 +124,9 @@ export default function ClientMarquee() {
   const hoverRef = useRef(false);
   /** Mirrors `active` for the animation loop, which must not re-subscribe on every change. */
   const activeRef = useRef<ClientWithLogo | null>(null);
+  const hideTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(hideTimerRef.current), []);
 
   useEffect(() => {
     activeRef.current = active;
@@ -130,9 +143,9 @@ export default function ClientMarquee() {
       last = now;
 
       const track = trackRef.current;
-      const half = track ? track.scrollWidth / 2 : 0;
+      const loopWidth = track ? track.scrollWidth / TRACK_COPIES : 0;
       // One loop of the track takes bandLoopSeconds, whatever the logo count.
-      if (half > 0) restSpeedRef.current = half / BAND_LOOP_SECONDS;
+      if (loopWidth > 0) restSpeedRef.current = loopWidth / BAND_LOOP_SECONDS;
       const restSpeed = restSpeedRef.current;
 
       if (!dragRef.current) {
@@ -146,7 +159,7 @@ export default function ClientMarquee() {
       }
 
       if (track) {
-        if (half > 0) offsetRef.current = ((offsetRef.current % half) + half) % half;
+        if (loopWidth > 0) offsetRef.current = ((offsetRef.current % loopWidth) + loopWidth) % loopWidth;
         track.style.transform = `translate3d(${-offsetRef.current}px, 0, 0)`;
       }
       frame = requestAnimationFrame(tick);
@@ -175,7 +188,6 @@ export default function ClientMarquee() {
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -198,6 +210,8 @@ export default function ClientMarquee() {
       const dy = Math.abs(event.clientY - drag.startY);
       if (dx < DRAG_THRESHOLD || dx <= dy) return;
       drag.moved = true;
+      // Captured only once dragging, so a plain mouse click still reaches the logo link.
+      event.currentTarget.setPointerCapture(event.pointerId);
       setActive(null);
     }
 
@@ -235,7 +249,19 @@ export default function ClientMarquee() {
         Companies I&apos;ve worked with
       </p>
 
-      <div className="relative">
+      <div
+        className="relative"
+        onPointerEnter={() => window.clearTimeout(hideTimerRef.current)}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "mouse") return;
+          window.clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = window.setTimeout(() => setActive(null), PREVIEW_HIDE_DELAY);
+        }}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (next && !event.currentTarget.contains(next)) setActive(null);
+        }}
+      >
         <div
           className="relative overflow-hidden marquee-fade cursor-grab active:cursor-grabbing touch-pan-y select-none"
           role="list"
@@ -249,23 +275,21 @@ export default function ClientMarquee() {
           }}
           onPointerLeave={() => {
             hoverRef.current = false;
+            // Released outside the band before a drag began: there will be no pointerup here.
+            if (dragRef.current && !dragRef.current.moved) dragRef.current = null;
           }}
         >
           <div ref={trackRef} className="flex w-max will-change-transform">
-            <LogoTrack
-              ariaHidden={false}
-              activeSlug={active?.slug ?? null}
-              onOpen={setActive}
-              onNavigate={() => setActive(null)}
-              suppressClick={() => suppressClickRef.current}
-            />
-            <LogoTrack
-              ariaHidden
-              activeSlug={active?.slug ?? null}
-              onOpen={setActive}
-              onNavigate={() => setActive(null)}
-              suppressClick={() => suppressClickRef.current}
-            />
+            {Array.from({ length: TRACK_COPIES }, (_, copy) => (
+              <LogoTrack
+                key={copy}
+                ariaHidden={copy > 0}
+                activeSlug={active?.slug ?? null}
+                onOpen={setActive}
+                onNavigate={() => setActive(null)}
+                suppressClick={() => suppressClickRef.current}
+              />
+            ))}
           </div>
         </div>
 

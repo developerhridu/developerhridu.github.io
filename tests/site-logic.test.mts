@@ -9,6 +9,7 @@ import { searchIndex } from "@/lib/searchIndex";
 import imageLoader, { responsiveSrcSet, responsiveUrl } from "@/lib/imageLoader";
 import { HIGHLIGHTS_PER_JOB, SEARCH_RESULTS, TAGS_PER_CARD } from "@/lib/display";
 import { ORBIT_LAP_SECONDS, BAND_LOOP_SECONDS } from "@/lib/clientSpin";
+import { HERO_LIST_VIEW, isListView } from "@/lib/heroView";
 import { breadcrumbJsonLd } from "@/lib/breadcrumbs";
 import { estimateReadingTime } from "@/lib/readingTime";
 import { ogImageUrl, slugFromOgParam } from "@/lib/ogImageUrl";
@@ -130,6 +131,13 @@ test("spin speeds are positive and no faster than the 2-second floor", () => {
   ] as const) {
     assert.ok(Number.isFinite(value) && value >= 2, `${name} should be >= 2, got ${value}`);
   }
+});
+
+test("the hero shows the moving client list unless config explicitly turns it off", () => {
+  assert.equal(HERO_LIST_VIEW, readJson("content/config.json").hero?.listView !== false);
+  assert.equal(isListView(true), true);
+  assert.equal(isListView(undefined), true);
+  assert.equal(isListView(false), false);
 });
 
 // --- SEO helpers ----------------------------------------------------------------------

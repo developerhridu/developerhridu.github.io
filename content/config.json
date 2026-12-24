@@ -20,6 +20,9 @@
     "tagsPerCard": 3,
     "searchResults": 8
   },
+  "hero": {
+    "listView": true
+  },
   "clientSpin": {
     "orbitLapSeconds": 40,
     "bandLoopSeconds": 28

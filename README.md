@@ -28,7 +28,7 @@ All resume/portfolio content lives in plain JSON files under `content/`, not har
 | `content/case-studies.json` | Case studies (`caseStudies`) | `getCaseStudies()` |
 | `content/clients.json` | Client pages (`clients`) | `getPublishedClients()` |
 | `content/testimonials.json` | Testimonials (`testimonials`) | `getPublishedTestimonials()` |
-| `content/config.json` | Site URL, service ids, timings, list lengths | imported directly; editable at `/admin` → Site Config |
+| `content/config.json` | Site URL, service ids, timings, list lengths, hero client view (`hero.listView`: moving list, or the desktop orbit when `false`) | imported directly; editable at `/admin` → Site Config |
 | `content/seo.json` | Per-route metadata (`routes`) | `getSeo()` |
 | `content/menu.json` | Navigation (`navLinks`) | imported directly |
 

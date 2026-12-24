@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchContentFile, updateContentFile, GitHubApiError } from "@/lib/github";
 import { ErrorBanner, SuccessBanner } from "@/components/admin/CrudBanners";
+import { CheckboxField } from "@/components/admin/FormKit";
 import { useLoadedFormGuard } from "@/components/admin/useUnsavedGuard";
 import { inputClass, savedMessage } from "@/components/admin/shared";
 import { collectErrors, errorSummary, urlError, type FieldErrors } from "@/components/admin/validation";
 
 const PATH = "content/config.json";
 
-type FieldType = "url" | "text" | "number";
+type FieldType = "url" | "text" | "number" | "boolean";
 
 interface Field {
   /** Dotted path into config.json, e.g. "aiChatPrompt.repeatEverySeconds". */
@@ -19,6 +20,8 @@ interface Field {
   hint?: string;
   placeholder?: string;
   min?: number;
+  /** Used when the key is missing from the file (booleans only). */
+  defaultValue?: boolean;
 }
 
 interface Group {
@@ -69,11 +72,23 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    title: "Hero",
+    fields: [
+      {
+        path: "hero.listView",
+        label: "Show clients as a moving list",
+        type: "boolean",
+        defaultValue: true,
+        hint: "Off shows the orbit on desktop; mobile always shows the moving list.",
+      },
+    ],
+  },
+  {
     title: "Client logo spin",
     description: "Seconds for one full loop — a bigger number is slower.",
     fields: [
-      { path: "clientSpin.orbitLapSeconds", label: "Desktop orbit lap", type: "number", min: 2 },
-      { path: "clientSpin.bandLoopSeconds", label: "Mobile band loop", type: "number", min: 2 },
+      { path: "clientSpin.orbitLapSeconds", label: "Desktop orbit lap", type: "number", min: 2, hint: "Only used when the moving list is off." },
+      { path: "clientSpin.bandLoopSeconds", label: "Moving list loop", type: "number", min: 2 },
     ],
   },
   {
@@ -107,6 +122,13 @@ function writePath(target: Record<string, unknown>, path: string, value: unknown
     node = node[key] as Record<string, unknown>;
   }
   node[keys[keys.length - 1]] = value;
+}
+
+/** A field's form value; a boolean that isn't explicitly true or false takes its default. */
+function readField(source: Record<string, unknown>, field: Field): string {
+  const value = readPath(source, field.path);
+  if (field.type !== "boolean" || value === "true" || value === "false") return value;
+  return String(field.defaultValue ?? false);
 }
 
 function validate(form: Record<string, string>): FieldErrors {
@@ -148,7 +170,7 @@ export default function SiteConfigEditor({ token, onAuthError }: { token: string
       const { content, sha } = await fetchContentFile(PATH, token);
       const parsed = JSON.parse(content) as Record<string, unknown>;
       loadedRef.current = parsed;
-      setForm(Object.fromEntries(ALL_FIELDS.map((field) => [field.path, readPath(parsed, field.path)])));
+      setForm(Object.fromEntries(ALL_FIELDS.map((field) => [field.path, readField(parsed, field)])));
       setFileSha(sha);
     } catch (err) {
       handleApiError(err);
@@ -183,13 +205,15 @@ export default function SiteConfigEditor({ token, onAuthError }: { token: string
         if (field.type === "number") {
           // An emptied number falls back to the code's default, so drop the key.
           writePath(payload, field.path, value === "" ? undefined : Number(value));
+        } else if (field.type === "boolean") {
+          writePath(payload, field.path, value === "true");
         } else {
           writePath(payload, field.path, value);
         }
       }
       const content = JSON.stringify(payload, null, 2) + "\n";
       await updateContentFile(PATH, content, fileSha, "content: update site configuration", token);
-      setSuccessMsg(`${savedMessage()} Timings and list lengths are read at build time, so they take effect after the next deploy.`);
+      setSuccessMsg(`${savedMessage()} Timings, list lengths and the hero client view are read at build time, so they take effect after the next deploy.`);
       await load();
     } catch (err) {
       handleApiError(err);
@@ -212,6 +236,17 @@ export default function SiteConfigEditor({ token, onAuthError }: { token: string
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {group.fields.map((field) => {
+              if (field.type === "boolean") {
+                return (
+                  <CheckboxField
+                    key={field.path}
+                    checked={form[field.path] === "true"}
+                    onChange={(checked) => setForm({ ...form, [field.path]: String(checked) })}
+                    label={field.label}
+                    hint={field.hint}
+                  />
+                );
+              }
               const fieldError = fieldErrors[field.path];
               return (
                 <div key={field.path} data-field-error={fieldError ? "true" : undefined}>

@@ -9,6 +9,7 @@ import profile from "@/content/profile.json";
 import uiStrings from "@/content/ui-strings.json";
 import { getPublishedClients } from "@/lib/clients";
 import { trackConversion } from "@/lib/analytics";
+import { HERO_LIST_VIEW } from "@/lib/heroView";
 
 const publishedClientCount = getPublishedClients().length;
 
@@ -19,15 +20,17 @@ export default function Hero() {
       <div className="bg-grid absolute inset-0" />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background" />
 
-      {/* Client logos orbiting the hero content (large screens) */}
-      <motion.div
-        className="hidden lg:block absolute inset-0 z-0"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.8, delay: 0.6 }}
-      >
-        <ClientOrbit />
-      </motion.div>
+      {/* Client logos orbiting the hero content (large screens, when the list view is off) */}
+      {!HERO_LIST_VIEW && (
+        <motion.div
+          className="hidden lg:block absolute inset-0 z-0"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.6 }}
+        >
+          <ClientOrbit />
+        </motion.div>
+      )}
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 relative z-10 w-full" data-orbit-avoid>
         <div className="text-center">
@@ -102,9 +105,9 @@ export default function Hero() {
         </div>
       </div>
 
-      {/* Client Logos — full-width trusted-by band (small screens; large screens use the orbit) */}
+      {/* Client Logos — full-width trusted-by moving band (every screen; small screens only when the orbit is on) */}
       <motion.div
-        className="lg:hidden relative z-10 w-full mt-14 pt-8 border-t border-border/60"
+        className={`${HERO_LIST_VIEW ? "" : "lg:hidden "}relative z-10 w-full mt-14 pt-8 border-t border-border/60`}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.6 }}
