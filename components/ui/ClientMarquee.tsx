@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,6 +24,10 @@ const CHIP_CLASS =
 const TRACK_COPIES = 3;
 /** Delay (ms) before the preview closes after the mouse leaves, so it can cross onto the card. */
 const PREVIEW_HIDE_DELAY = 140;
+/** Smallest gap (px) between the preview and the band's left or right edge. */
+const PREVIEW_EDGE_GAP = 8;
+/** Closest (px) the preview's arrow gets to a card side, clear of its rounded corners. */
+const ARROW_INSET = 28;
 
 /** Drift until the track is measured; after that it is width / bandLoopSeconds. */
 const FALLBACK_REST_SPEED = 40;
@@ -35,6 +39,12 @@ const FLICK_DAMPING = 1.4;
 const EASE = 5;
 /** Upper bound on flick speed (px/sec), so a hard swipe stays readable. */
 const MAX_SPEED = 2600;
+
+/** The open preview: its client and the tile it was opened from (each client has several copies). */
+interface ActivePreview {
+  client: ClientWithLogo;
+  tile: HTMLElement;
+}
 
 interface DragState {
   pointerId: number;
@@ -55,7 +65,7 @@ function LogoTrack({
 }: {
   ariaHidden: boolean;
   activeSlug: string | null;
-  onOpen: (client: ClientWithLogo) => void;
+  onOpen: (client: ClientWithLogo, tile: HTMLElement) => void;
   onNavigate: () => void;
   suppressClick: () => boolean;
 }) {
@@ -71,9 +81,9 @@ function LogoTrack({
           // Mouse opens the preview on hover, so the click that follows navigates. Touch has
           // no hover, so the first tap opens the preview and the next one navigates.
           onPointerEnter={(event) => {
-            if (event.pointerType === "mouse") onOpen(client);
+            if (event.pointerType === "mouse") onOpen(client, event.currentTarget);
           }}
-          onFocus={() => onOpen(client)}
+          onFocus={(event) => onOpen(client, event.currentTarget)}
           onClick={(event) => {
             if (suppressClick()) {
               event.preventDefault();
@@ -84,7 +94,7 @@ function LogoTrack({
               return;
             }
             event.preventDefault();
-            onOpen(client);
+            onOpen(client, event.currentTarget);
           }}
         >
           <span className={CHIP_CLASS}>
@@ -108,7 +118,7 @@ function LogoTrack({
  * while a preview is open, and shows the same preview card (logo, name, blurb, link).
  */
 export default function ClientMarquee() {
-  const [active, setActive] = useState<ClientWithLogo | null>(null);
+  const [active, setActive] = useState<ActivePreview | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -123,7 +133,7 @@ export default function ClientMarquee() {
   /** Pointer resting over the band (mouse), which pauses the drift like hover used to. */
   const hoverRef = useRef(false);
   /** Mirrors `active` for the animation loop, which must not re-subscribe on every change. */
-  const activeRef = useRef<ClientWithLogo | null>(null);
+  const activeRef = useRef<ActivePreview | null>(null);
   const hideTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(hideTimerRef.current), []);
@@ -284,8 +294,8 @@ export default function ClientMarquee() {
               <LogoTrack
                 key={copy}
                 ariaHidden={copy > 0}
-                activeSlug={active?.slug ?? null}
-                onOpen={setActive}
+                activeSlug={active?.client.slug ?? null}
+                onOpen={(client, tile) => setActive({ client, tile })}
                 onNavigate={() => setActive(null)}
                 suppressClick={() => suppressClickRef.current}
               />
@@ -295,22 +305,62 @@ export default function ClientMarquee() {
 
         {/* Sits above the band (outside the fade mask) so it isn't clipped and doesn't shift the page. */}
         <AnimatePresence>
-          {active && (
-            <motion.div
-              key={active.id}
-              role="tooltip"
-              className="absolute bottom-full left-1/2 z-30 mb-3 -translate-x-1/2"
-              style={{ width: CLIENT_PREVIEW_WIDTH }}
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.16 }}
-            >
-              <ClientPreviewCard client={active} />
-            </motion.div>
-          )}
+          {active && <TilePreview key={active.client.id} client={active.client} tile={active.tile} />}
         </AnimatePresence>
       </div>
+    </div>
+  );
+}
+
+/** Preview card centred just above its tile, kept inside the band's left and right edges. The gap
+ *  below it is padding, not margin, so the mouse can cross it without closing the card. */
+function TilePreview({ client, tile }: ActivePreview) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const arrowRef = useRef<HTMLSpanElement>(null);
+
+  // Followed every frame because the band is still easing to a stop when the card opens.
+  useLayoutEffect(() => {
+    let frame = 0;
+    const follow = () => {
+      const card = cardRef.current;
+      const band = card?.offsetParent;
+      if (card && band) {
+        const bandBox = band.getBoundingClientRect();
+        const tileBox = tile.getBoundingClientRect();
+        const centred = tileBox.left - bandBox.left + (tileBox.width - CLIENT_PREVIEW_WIDTH) / 2;
+        const max = bandBox.width - CLIENT_PREVIEW_WIDTH - PREVIEW_EDGE_GAP;
+        const left = Math.max(PREVIEW_EDGE_GAP, Math.min(centred, max));
+        card.style.left = `${left}px`;
+        // The arrow keeps pointing at the tile when the card is held back by an edge.
+        if (arrowRef.current) {
+          const target = CLIENT_PREVIEW_WIDTH / 2 + centred - left;
+          const x = Math.max(ARROW_INSET, Math.min(target, CLIENT_PREVIEW_WIDTH - ARROW_INSET));
+          arrowRef.current.style.left = `${x}px`;
+        }
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [tile]);
+
+  return (
+    <div ref={cardRef} role="tooltip" className="absolute bottom-full z-30 pb-3" style={{ width: CLIENT_PREVIEW_WIDTH }}>
+      <motion.div
+        className="relative origin-bottom"
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.94 }}
+        transition={{ duration: 0.16 }}
+      >
+        <ClientPreviewCard client={client} />
+        {/* Rotated square in the card's own colours; its top half covers the card's bottom border. */}
+        <span
+          ref={arrowRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-full h-3.5 w-3.5 -translate-x-1/2 -translate-y-[calc(50%+1px)] rotate-45 rounded-br-[3px] border-b border-r border-border bg-surface"
+        />
+      </motion.div>
     </div>
   );
 }
