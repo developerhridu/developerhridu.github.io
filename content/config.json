@@ -21,7 +21,7 @@
     "searchResults": 8
   },
   "hero": {
-    "listView": true
+    "listView": false
   },
   "clientSpin": {
     "orbitLapSeconds": 40,
